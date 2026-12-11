@@ -18,6 +18,7 @@ import {
   CalendarClock,
   Layers,
   History,
+  Lock,
 } from "lucide-react";
 import ApiKeyBar from "./ApiKeyBar";
 import ApiKeyInfo from "./ApiKeyInfo";
@@ -1158,36 +1159,55 @@ const handleRun = async () => {
   </span>
 </div>
 {showModelSwitcher && (
-  <div className="mt-3 p-4 border rounded-lg flex flex-wrap gap-3 items-center">
-<CustomSelect
-      value={provider}
-      onChange={setProvider}
-      options={[
-        { value: "openai", label: "OpenAI" },
-        { value: "anthropic", label: "Anthropic" },
-        { value: "gemini", label: "Gemini" },
-        { value: "openrouter", label: "OpenRouter" },
-      ]}
-    />
+    <div className="mt-3 p-4 border rounded-lg flex flex-wrap gap-3 items-center">
+      {agent.provider === "any" ? (
+        <>
+          <CustomSelect
+            value={provider}
+            onChange={setProvider}
+            options={[
+              { value: "openai", label: "OpenAI" },
+              { value: "anthropic", label: "Anthropic" },
+              { value: "gemini", label: "Gemini" },
+              { value: "openrouter", label: "OpenRouter" },
+            ]}
+          />
 
-    <CustomSelect
-      value={selectedModel}
-      onChange={setSelectedModel}
-      options={MODELS[provider] || []}
-    />
+          <CustomSelect
+            value={selectedModel}
+            onChange={setSelectedModel}
+            options={MODELS[provider] || []}
+          />
+        </>
+      ) : (
+        <>
+          <span className="flex items-center gap-2 text-sm font-medium text-gray-600 dark:text-gray-400">
+            <span className="w-8 h-8 rounded-full bg-accent/10 flex items-center justify-center">
+              <Lock size={14} className="text-accent" />
+            </span>
+            Fixed provider: <strong>{providerLabels[agent.provider]}</strong>
+          </span>
 
-    <button
-      onClick={async () => {
-        setShowModelSwitcher(false);
-        await handleRun();
-      }}
-      className="px-4 py-2 rounded-lg bg-accent text-white"
-    >
-      Run Again
-    </button>
+          <CustomSelect
+            value={selectedModel}
+            onChange={setSelectedModel}
+            options={MODELS[agent.provider] || []}
+          />
+        </>
+      )}
 
-  </div>
-)}
+      <button
+        onClick={async () => {
+          setShowModelSwitcher(false);
+          await handleRun();
+        }}
+        className="px-4 py-2 rounded-lg bg-accent text-white"
+      >
+        Run Again
+      </button>
+
+    </div>
+  )}
           </ErrorBoundary>
           <div className="mt-4">
             <RunRating agentId={agent.id} />
