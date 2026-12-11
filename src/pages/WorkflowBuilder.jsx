@@ -10,11 +10,14 @@ import {
   Bot,
   ChevronDown,
   GitBranch,
+  AlertCircle,
+  RotateCcw,
 } from 'lucide-react'
 import * as Icons from 'lucide-react'
 import { useAgents } from '../lib/useAgents'
 import { saveWorkflow } from '../hooks/useWorkflows'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
+import { useWorkflowBuilder } from '../lib/useWorkflowBuilder'
 
 const MAX_AGENTS = 5
 
@@ -26,15 +29,18 @@ export default function WorkflowBuilder() {
   useDocumentTitle('Build a Workflow')
 
   const { agents } = useAgents()
-  const [title, setTitle] = useState(workflowTitle || '')
-  const [description, setDescription] = useState('')
+  const { draft, hasDraft, updateTitle, updateDescription, updateAgents, clear } = useWorkflowBuilder()
+
+  const [title, setTitle] = useState(draft?.title || workflowTitle || '')
+  const [description, setDescription] = useState(draft?.description || '')
   const descriptionRef = useRef(null)
-  const [selectedAgents, setSelectedAgents] = useState([])
+  const [selectedAgents, setSelectedAgents] = useState(draft?.agents || [])
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [hasResolvedPreselected, setHasResolvedPreselected] = useState(false)
+  const [showDraftBanner, setShowDraftBanner] = useState(hasDraft)
 
   // Resolve pre-populated chain once agents load
   useEffect(() => {
@@ -45,22 +51,37 @@ export default function WorkflowBuilder() {
         .filter(Boolean)
       if (loaded.length > 0) {
         setSelectedAgents(loaded)
+        updateAgents(loaded.map(a => a.id))
       }
       setHasResolvedPreselected(true)
     }
-  }, [agents, location.state?.preselectedAgents, hasResolvedPreselected])
+  }, [agents, location.state?.preselectedAgents, hasResolvedPreselected, updateAgents])
 
   // Pre-populate fields if forking an existing workflow
   useEffect(() => {
     if (forkedWorkflow && agents.length > 0) {
-      setTitle(`Copy of ${forkedWorkflow.title}`)
-      setDescription(forkedWorkflow.description || '')
+      const newTitle = `Copy of ${forkedWorkflow.title}`
+      const newDescription = forkedWorkflow.description || ''
       const loaded = (forkedWorkflow.agents || [])
         .map((id) => agents.find((a) => a.id === id))
         .filter(Boolean)
+      setTitle(newTitle)
+      setDescription(newDescription)
       setSelectedAgents(loaded)
+      updateTitle(newTitle)
+      updateDescription(newDescription)
+      updateAgents(loaded.map(a => a.id))
     }
-  }, [forkedWorkflow, agents])
+  }, [forkedWorkflow, agents, updateTitle, updateDescription, updateAgents])
+
+  // Autosave on changes
+  useEffect(() => {
+    if (title || description || selectedAgents.length > 0) {
+      updateTitle(title)
+      updateDescription(description)
+      updateAgents(selectedAgents.map(a => a.id))
+    }
+  }, [title, description, selectedAgents, updateTitle, updateDescription, updateAgents])
 
   // Agents already in the chain — prevent duplicates
   const selectedIds = new Set(selectedAgents.map((a) => a.id))
@@ -100,6 +121,7 @@ export default function WorkflowBuilder() {
       setError('Failed to save workflow. Check your Supabase connection.')
       return
     }
+    clear() // Clear draft after successful save
     navigate('/workflows')
   }
 
@@ -145,6 +167,45 @@ export default function WorkflowBuilder() {
           </div>
         </div>
       </div>
+
+      {/* Draft Recovery Banner — shows when unsaved draft exists */}
+      {showDraftBanner && hasDraft && (
+        <div className="mb-4 flex items-center gap-3 rounded-xl border px-4 py-3 animate-fade-in
+          dark:bg-amber-900/20 dark:border-amber-500/30 bg-amber-50 border-amber-200">
+          <div className="w-8 h-8 rounded-full bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center flex-shrink-0">
+            <AlertCircle size={16} className="text-amber-600 dark:text-amber-400" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-medium dark:text-text-primary text-gray-900">
+              Unsaved draft recovered
+            </p>
+            <p className="text-[11px] dark:text-text-muted text-gray-500">
+              Your previous workflow progress was restored. Review and save to keep it.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => {
+                clear()
+                setShowDraftBanner(false)
+              }}
+              className="px-3 py-1.5 rounded-md text-xs font-medium transition-colors
+                dark:bg-surface-hover dark:border-border dark:text-text-secondary
+                dark:hover:bg-accent/10 dark:hover:border-accent/30
+                bg-white border border-gray-200 text-gray-600 hover:bg-gray-50"
+            >
+              Discard
+            </button>
+            <button
+              onClick={() => setShowDraftBanner(false)}
+              className="px-3 py-1.5 rounded-md text-xs font-medium text-white
+                bg-accent hover:bg-accent-hover transition-colors"
+            >
+              Keep
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Custom Suite Banner — shows when workflow was generated from suite */}
       {location.state?.preselectedAgents && (
