@@ -1,0 +1,37 @@
+--- a/src/pages/WorkflowRunner.jsx
++++ b/src/pages/WorkflowRunner.jsx
+@@ -19,7 +19,8 @@ import { useDocumentTitle } from '../lib/useDocumentTitle'
+ import { useApiKey } from '../lib/useApiKey'
+ import { recordAnalyticsRun } from '../lib/useAnalytics'
+ import { runAgent } from '../lib/llmAdapter'
+ import { resolveAgentModel, MODEL_MAP } from '../lib/resolveAgentModel'
+ import { fetchWorkflowById, incrementUsage } from '../hooks/useWorkflows'
+ import {
+   isConditionalStep,
+@@ -29,6 +30,7 @@ import { exportWorkflowAsMarkdown } from '../lib/exportMarkdown'
+ import { useDocumentTitle } from '../lib/useDocumentTitle'
+ import { getGlobalKeys } from '../lib/globalKeys'
+
+ const STATUS_COLORS = {
+   waiting: 'dark:text-text-muted text-gray-400',
+@@ -236,10 +238,13 @@ export default function WorkflowRunner() {
+       execSteps[i] = { ...step, status: 'running' }
+       syncSteps()
+
+       const actualProvider =
+         step.agent.provider === 'any'
+           ? provider
+           : step.agent.provider
+
+-      const keyToUse = actualProvider === provider
+-        ? apiKey
+-        : (sessionStorage.getItem(`ila_apikey_${actualProvider}`) || '')
++      // Resolve API key: session key (if matches active provider) -> session key for actualProvider -> global key
++      const globalKeys = getGlobalKeys()
++      const sessionKeyForActual = getSafeApiKey(actualProvider)
++      const keyToUse = actualProvider === provider
++        ? apiKey
++        : (sessionKeyForActual || globalKeys[actualProvider] || '')
+
+       if (!keyToUse) {
+         setStepField(i, { status: 'failed', error: `API key for provider "${actualProvider}" is not configured.` })
