@@ -176,3 +176,4 @@
 | 169 | ML Project Debugging Assistant | Diagnoses machine learning errors from tracebacks and code, explains likely causes, and suggests practical fixes across common frameworks. | Engineering |
 
 > Want to add your own? It takes about 5 minutes. See [Contributing](#contributing) below.
+| 170 | GitHub Open-Source Contribution Assistant | Turns an open-source repository and issue into a practical contribution plan, implementation checklist, tests, and a clear pull request draft. | Developer Tools |
