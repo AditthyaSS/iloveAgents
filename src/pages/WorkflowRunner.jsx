@@ -19,7 +19,8 @@ import { useAgents } from '../lib/useAgents'
 import OutputRenderer from '../components/OutputRenderer'
 import ApiKeyBar from '../components/ApiKeyBar'
 import RunRating from '../components/RunRating'
-import { useApiKey } from '../lib/useApiKey'
+import { useApiKey, getSafeApiKey } from '../lib/useApiKey'
+import { getGlobalKeys } from '../lib/globalKeys'
 import { recordAnalyticsRun } from '../lib/useAnalytics'
 import { runAgent } from '../lib/llmAdapter'
 import { resolveAgentModel, MODEL_MAP } from '../lib/resolveAgentModel'
@@ -30,7 +31,6 @@ import {
   validateConditionalStep,
 } from '../lib/pipelineBranching'
 import { exportWorkflowAsMarkdown } from '../lib/exportMarkdown'
-import { useDocumentTitle } from '../lib/useDocumentTitle'
 
 const STATUS_COLORS = {
   waiting: 'dark:text-text-muted text-gray-400',
@@ -235,9 +235,12 @@ export default function WorkflowRunner() {
           ? provider
           : step.agent.provider
 
+      // Resolve API key: session key (if matches active provider) -> session key for actualProvider -> global key
+      const globalKeys = getGlobalKeys()
+      const sessionKeyForActual = getSafeApiKey(actualProvider)
       const keyToUse = actualProvider === provider
         ? apiKey
-        : (sessionStorage.getItem(`ila_apikey_${actualProvider}`) || '')
+        : (sessionKeyForActual || globalKeys[actualProvider] || '')
 
       if (!keyToUse) {
         setStepField(i, { status: 'failed', error: `API key for provider "${actualProvider}" is not configured.` })
